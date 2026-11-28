@@ -43,32 +43,38 @@ function SectionHeading({ title, note }) {
   )
 }
 
-function ProjectEntry({ project, index, onOpenDisclaimer }) {
+function ProjectEntry({ project, index, onOpenDisclaimer, onOpenImage }) {
   return (
-    <article className={`project-entry project-entry-${(index % 2) + 1}`}>
+    <article id={project.id} className={`project-entry section-frame project-entry-${(index % 2) + 1}`}>
       <figure className="project-image">
         {project.image?.src ? (
+          project.image.enlarge === false ? <img src={project.image.src} alt={project.image.alt} loading="lazy" /> :
+          <button className="image-button" type="button" onClick={() => onOpenImage(project)} aria-label={`Enlarge ${project.title} screenshot`} aria-haspopup="dialog">
           <img
             src={project.image.src}
             alt={project.image.alt || `${project.title} screenshot`}
             loading={index === 0 ? 'eager' : 'lazy'}
           />
+          <span aria-hidden="true">View image</span>
+          </button>
         ) : <div className="image-fallback">No preview available</div>}
       </figure>
 
       <div className="project-copy">
         <div className="project-heading">
-          <p className="project-year">{project.year}</p>
+          <div className="project-meta">
+            {project.year ? <p className="project-year">{project.year}</p> : null}
+            {project.status && statusLabels[project.status] ? (
+              <span className={`project-status status-${project.status}`}>{statusLabels[project.status]}</span>
+            ) : null}
+          </div>
           <h3>{project.title}</h3>
-          {project.status && statusLabels[project.status] ? (
-            <span className={`project-status status-${project.status}`}>{statusLabels[project.status]}</span>
-          ) : null}
         </div>
         <p>{project.summary}</p>
         <p className="project-stack">{project.stack.join(' / ')}</p>
-        <div className="project-links">
-          {project.links.map((link) => (
-            <a key={link.label} href={link.url} target="_blank" rel="noreferrer">
+        {(project.links?.length > 0 || project.aiDisclaimer) ? <div className="project-links">
+          {project.links?.map((link) => (
+            <a key={link.label} href={link.url} target="_blank" rel="noreferrer" aria-label={`${link.label}: ${project.title}`}>
               {link.label}
             </a>
           ))}
@@ -77,7 +83,11 @@ function ProjectEntry({ project, index, onOpenDisclaimer }) {
               AI note
             </button>
           ) : null}
-        </div>
+        </div> : null}
+        {project.technicalDetails?.length > 0 ? <details className="technical-details">
+          <summary>Technical details</summary>
+          {project.technicalDetails.map((detail) => <div key={detail.title}><h4>{detail.title}</h4><p>{detail.description}</p></div>)}
+        </details> : null}
       </div>
     </article>
   )
@@ -92,6 +102,8 @@ function App() {
     return themeOrder.includes(storedTheme) ? storedTheme : 'violet'
   })
   const [modalProject, setModalProject] = useState(null)
+  const [modalKind, setModalKind] = useState('note')
+  const [activeSection, setActiveSection] = useState('')
 
   const nextTheme = themeOrder[(themeOrder.indexOf(theme) + 1) % themeOrder.length]
   const featuredProjects = projectHighlights.filter((project) => project.featured !== false)
@@ -108,6 +120,8 @@ function App() {
     }
 
     updateHeaderOffset()
+    const initialTarget = document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+    const frame = initialTarget ? requestAnimationFrame(() => initialTarget.scrollIntoView({ behavior: 'instant' })) : null
     const observer = typeof ResizeObserver === 'function' && headerRef.current
       ? new ResizeObserver(updateHeaderOffset)
       : null
@@ -115,8 +129,21 @@ function App() {
     window.addEventListener('resize', updateHeaderOffset)
     return () => {
       observer?.disconnect()
+      if (frame !== null) cancelAnimationFrame(frame)
       window.removeEventListener('resize', updateHeaderOffset)
     }
+  }, [])
+
+  useEffect(() => {
+    const sections = sectionLinks.map(({ href }) => document.querySelector(href)).filter(Boolean)
+    const visible = new Set()
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => entry.isIntersecting ? visible.add(entry.target) : visible.delete(entry.target))
+      const last = sections.filter((section) => visible.has(section)).at(-1)
+      setActiveSection(last?.id || '')
+    }, { rootMargin: '-25% 0px -65% 0px', threshold: 0 })
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -128,6 +155,7 @@ function App() {
       if (event.key === 'Escape') {
         event.preventDefault()
         setModalProject(null)
+        requestAnimationFrame(() => lastFocusedRef.current?.focus?.())
       }
       if (event.key === 'Tab' && focusable.length > 0) {
         const first = focusable[0]
@@ -153,26 +181,33 @@ function App() {
 
   const openDisclaimer = (project) => {
     lastFocusedRef.current = document.activeElement
+    setModalKind('note')
+    setModalProject(project)
+  }
+
+  const openImage = (project) => {
+    lastFocusedRef.current = document.activeElement
+    setModalKind('image')
     setModalProject(project)
   }
 
   const closeDisclaimer = () => {
     setModalProject(null)
-    lastFocusedRef.current?.focus?.()
+    requestAnimationFrame(() => lastFocusedRef.current?.focus?.())
   }
 
   return (
     <div className="site-shell">
-      <a className="skip-link" href="#main">Skip to main content</a>
+      <a className="skip-link" href="#main" inert={modalProject ? true : undefined}>Skip to main content</a>
 
-      <header ref={headerRef} className="top-bar">
+      <header ref={headerRef} className="top-bar" inert={modalProject ? true : undefined}>
         <a className="brand" href="#home" aria-label={`${profile.name} home`}>
           <span className="brand-mark" aria-hidden="true" />
           <span>{profile.name}</span>
         </a>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          {sectionLinks.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
+          {sectionLinks.map((link) => <a key={link.href} href={link.href} aria-current={activeSection === link.href.slice(1) ? 'location' : undefined}>{link.label}</a>)}
         </nav>
 
         <div className="header-actions">
@@ -184,7 +219,7 @@ function App() {
         </div>
       </header>
 
-      <main id="main">
+      <main id="main" inert={modalProject ? true : undefined}>
         <section id="home" className="intro-section section-frame">
           <div className="intro-copy">
             <p className="eyebrow">{profile.headlineTag}</p>
@@ -195,23 +230,19 @@ function App() {
               <a className="secondary-link" href={`mailto:${profile.email}`}>Email me</a>
             </div>
           </div>
-          <aside className="intro-aside" aria-label="Profile details">
-            <p>Based in</p>
-            <strong>{profile.location}</strong>
-            <p>Working across</p>
-            <strong>Web, mobile, games, and teaching</strong>
-          </aside>
         </section>
 
         <section id="about" className="content-section section-frame">
           <SectionHeading eyebrow="About" title="About" />
           <div className="about-layout">
-            <p className="about-lede">{profile.about}</p>
+            <div className="about-lede"><p>A lot of my personal projects come from things I'm already interested in. My interest in geography led me to create Where in the World, and my love of strategy games is what inspired RogueShips.</p><p>Outside of programming, I'm a big baseball and hockey fan, and I enjoy video games and learning about the world.</p></div>
             <div className="focus-list">
               {focusAreas.map((area) => (
-                <article key={area.title} className="focus-item">
-                  <h3>{area.title}</h3>
+                <article key={area.project} className="focus-item">
+                  <p className="item-label">{area.label}</p>
+                  <h3><a href={`#${projectHighlights.find((project) => project.title === area.project)?.id}`}>{area.project}</a></h3>
                   <p>{area.description}</p>
+                  {area.project === 'Where in the World' ? <a className="text-link" href={projectHighlights.find((project) => project.title === area.project)?.links?.[0]?.url}>Play the game</a> : null}
                 </article>
               ))}
             </div>
@@ -219,10 +250,10 @@ function App() {
         </section>
 
         <section id="projects" className="content-section section-frame">
-          <SectionHeading eyebrow="Projects" title="Projects" note="A selection of software, games, and applications from my recent work." />
+          <SectionHeading title="Projects" />
           <div className="project-list">
             {featuredProjects.map((project, index) => (
-              <ProjectEntry key={project.title} project={project} index={index} onOpenDisclaimer={openDisclaimer} />
+              <ProjectEntry key={project.title} project={project} index={index} onOpenDisclaimer={openDisclaimer} onOpenImage={openImage} />
             ))}
           </div>
         </section>
@@ -251,7 +282,7 @@ function App() {
         </section>
 
         <section id="courses" className="content-section section-frame">
-          <SectionHeading eyebrow="Courses" title="Courses" />
+          <SectionHeading title="Created Courses" />
           <div className="course-list">
             {courses.map((course) => (
               <article key={course.title} className="course-item">
@@ -261,7 +292,7 @@ function App() {
                   <p>{course.summary}</p>
                   <p className="course-topics">{course.topics.join(' / ')}</p>
                 </div>
-                <a className="text-link" href={course.url} target="_blank" rel="noreferrer">View course</a>
+                <a className="text-link" href={course.url} target="_blank" rel="noreferrer" aria-label={`View course: ${course.title}`}>View course</a>
               </article>
             ))}
           </div>
@@ -300,7 +331,7 @@ function App() {
           <div>
             {/* <p className="eyebrow">Contact</p> */}
             <h2>Contact</h2>
-            <p>Want to get in touch or see more of my work? Just click one of the links here!</p>
+            <p>Feel free to get in touch or explore more of my work.</p>
           </div>
           <div className="contact-links">
             {/* <a href={`mailto:${profile.email}`}>{profile.email}</a> */}
@@ -313,11 +344,13 @@ function App() {
 
       {modalProject ? (
         <div className="modal-overlay" role="presentation" onClick={(event) => event.target === event.currentTarget && closeDisclaimer()}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={modalRef}>
+          <div className={`modal ${modalKind === 'image' ? 'image-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={modalRef}>
+            {modalKind === 'image' ? <><div className="image-modal-header"><h2 id="modal-title">{modalProject.title} screenshot</h2><button type="button" className="image-modal-close" onClick={closeDisclaimer}>Close <span aria-hidden="true">×</span></button></div><img src={modalProject.image.src} alt={modalProject.image.alt} /></> : <>
             <p className="eyebrow">Project note</p>
             <h2 id="modal-title">AI note: {modalProject.title}</h2>
             <p>{modalProject.aiDisclaimer}</p>
             <button type="button" className="primary-link button-link" onClick={closeDisclaimer}>Close note</button>
+            </>}
           </div>
         </div>
       ) : null}
