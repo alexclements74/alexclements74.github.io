@@ -117,10 +117,10 @@ export const projectHighlights = [
     summary:
       'A Unity-based VR game in which players complete levels as a grocery store cashier. Players scan and bag items for customer orders while working toward each level’s order target.',
     technicalDetails: [
-      { title: 'Checkout and bagging', description: 'Collider triggers send items to the point-of-sale system for scanning and pricing. The bagging zone checks whether an item was scanned before accepting it.' },
-      { title: 'Customer orders', description: 'The order generator selects item prefabs and spawns them with physics temporarily paused. The point-of-sale system tracks scanned items and enables transaction completion when the order is processed.' },
-      { title: 'Timed levels', description: 'Level data sets a time limit and order target; the game manager tracks completed orders, updates the HUD, and displays results.' },
-      { title: 'Captions', description: 'A caption manager displays timed text and important information to the player.' },
+      { title: 'Checkout system', description: 'Developed an interactive point-of-sale system that manages item scanning, pricing, transaction validation, and bagging within a simulated supermarket environment.' },
+      { title: 'Customer orders', description: 'Customer orders are generated dynamically from a collection of products, creating varying checkout scenarios and maintaining gameplay variety across levels.' },
+      { title: 'Game progression', description: 'Configurable level data defines time constraints and customer order targets, allowing new gameplay challenges to be created without modifying the core gameplay logic.' },
+      { title: 'Accessibility', description: 'Incorporates accessibility considerations into the VR experience through visual captions, configurable settings, and accommodations for different player needs.' },
     ],
     // impact: '',
     image: {
